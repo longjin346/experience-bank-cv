@@ -8,11 +8,13 @@ Sources rank in this order: what the candidate confirms today, then the latest C
 
 ## Order
 
-1. Basics: name and contact line for the CV, location, work authorisation if they want it shown, languages, education, certificates.
-2. Timeline: employer, title, start and end month for each role. Ask about gaps without judgement, and record only what the candidate wants to record.
-3. Projects: 2 to 5 for each recent role, 1 or 2 for older roles.
-4. Skills: each one with the project that proves it.
-5. Disclosure rules.
+1. Ask about the current role or the most recent activity. Give the candidate time to tell the story.
+2. Ask which part they are proud of. If they feel stuck, ask what others relied on them for. For a first job, use a class assignment or volunteer activity.
+3. Follow one project through to its result. Ask what must stay private before recording sensitive details. Use neutral labels when needed.
+4. Confirm the employer, title and dates. Ask how they got into this work to find earlier roles. Respect gaps they prefer to leave private.
+5. Link skills to projects. Collect education, certificates and languages as relevant. Save contact details for CV preparation.
+
+At the end of each turn, save progress in the bank. If the candidate returns, briefly recap the last confirmed project and ask the saved question. Skip questions they already answered.
 
 ## Questions for one project
 

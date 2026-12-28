@@ -52,7 +52,7 @@ NUMBERING = HEAD + (
     '</w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num></w:numbering>')
 
 
-def styles(font, size):
+def styles(font, size, roomy=False):
     s = int(size * 2)
 
     def style(sid, name, ppr, rpr, base=True):
@@ -63,7 +63,7 @@ def styles(font, size):
     def sz(n):
         return f'<w:sz w:val="{n}"/><w:szCs w:val="{n}"/>'
 
-    return HEAD + (
+    xml = HEAD + (
         f'<w:styles {NS}><w:docDefaults><w:rPrDefault><w:rPr>'
         f'<w:rFonts w:ascii="{font}" w:hAnsi="{font}" w:cs="{font}" w:eastAsia="Microsoft YaHei"/>{sz(s)}'
         '</w:rPr></w:rPrDefault></w:docDefaults>'
@@ -78,6 +78,12 @@ def styles(font, size):
         + style("ListBullet", "List Bullet",
                 '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr><w:spacing w:after="30"/>', "")
         + "</w:styles>")
+
+    if roomy:
+        xml = (xml.replace('w:after="40" w:line="252"', 'w:after="120" w:line="288"')
+               .replace('w:before="140" w:after="60"', 'w:before="240" w:after="120"')
+               .replace('w:after="30"', 'w:after="110"'))
+    return xml
 
 
 def runs(text):
@@ -163,7 +169,7 @@ def main():
     ap.add_argument("--pdf", action="store_true", help="also write a PDF next to the .docx")
     ap.add_argument("--paper", choices=PAPER, default="a4")
     ap.add_argument("--font", default="Calibri")
-    ap.add_argument("--size", type=float, default=10, help="body size in points (default 10)")
+    ap.add_argument("--size", type=float, help="Body points. Defaults to 11.5 for short CVs and 10 otherwise.")
     ap.add_argument("--margin", type=float, default=1.8, help="margin in cm (default 1.8)")
     ap.add_argument("--force", action="store_true", help="replace existing output files")
     a = ap.parse_args()
@@ -176,7 +182,13 @@ def main():
     w, h = PAPER[a.paper]
     m = int(a.margin * 567)
     try:
-        body = convert(Path(a.markdown).read_text(encoding="utf-8-sig"), w - 2 * m)
+        source = Path(a.markdown).read_text(encoding="utf-8-sig")
+        body = convert(source, w - 2 * m)
+        # Estimate wrapped lines. Explicit sizing keeps the compact spacing.
+        lines = sum((len(line) + 74) // 75 for line in source.splitlines() if line.strip())
+        roomy = a.size is None and lines <= 22 and a.margin <= 2.2
+        if a.size is None:
+            a.size = 11.5 if roomy else 10
     except (OSError, ValueError) as e:
         print(f"CV was not built: {e}", file=sys.stderr)
         return 2
@@ -189,7 +201,7 @@ def main():
         z.writestr("_rels/.rels", RELS)
         z.writestr("word/document.xml", document)
         z.writestr("word/_rels/document.xml.rels", DOC_RELS)
-        z.writestr("word/styles.xml", styles(escape(a.font), a.size))
+        z.writestr("word/styles.xml", styles(escape(a.font), a.size, roomy))
         z.writestr("word/numbering.xml", NUMBERING)
     print(f"Wrote {docx}")
     if a.pdf:

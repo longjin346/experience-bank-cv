@@ -39,3 +39,13 @@ git archive --format=zip --prefix=experience-bank-cv/ -o experience-bank-cv.skil
 ## License
 
 MIT. See `LICENSE`.
+
+## Starting without a CV
+
+Describe one recent project. The agent saves the next question under Interview progress so you can resume later. You can supply contact details when you need a CV.
+
+## Reviewing the checks
+
+The checker compares common units and simple changes such as "9 to 3 hours". It flags unfamiliar skills in lists and job terms that appear only in the CV. Review warnings for abbreviations and alternative names. A keyword match alone cannot establish experience. Check the claim, project and private names yourself.
+
+Short CVs use 11.5 point text and extra spacing by default. Use `--size 10` for compact spacing. Check the page count after export.

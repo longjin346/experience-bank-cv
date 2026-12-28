@@ -21,6 +21,7 @@ import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -57,7 +58,7 @@ class Report:
 def phones(text):
     """Return phone numbers. A year range such as 2018 - 2021 is not one."""
     return [m.group(0) for m in PHONE.finditer(text)
-            if 8 <= len(re.sub(r"\D", "", m.group(0))) <= 15 and not YEAR_RANGE.fullmatch(m.group(0).strip())]
+            if "\n" not in m.group() and 8 <= len(re.sub(r"\D", "", m.group(0))) <= 15 and not YEAR_RANGE.fullmatch(m.group(0).strip())]
 
 
 # ---------- reading files ----------
@@ -164,7 +165,7 @@ def load_bank(path):
     secs = split_sections(md)
     rejected, banned, usable = [], [], []
     for name, text in secs.items():
-        if name.startswith("open question"):
+        if name.startswith(("open question", "interview progress")):
             continue
         if name.startswith("disclosure"):
             for row in table_rows(text):
@@ -185,14 +186,10 @@ def load_bank(path):
 
 # ---------- checks ----------
 
-def values(text):
-    """Return {numeric value: first form as written}."""
-    out = {}
-    for m in NUMBER.finditer(text):
-        num = float(m.group(1).replace(",", "").rstrip(".") or 0)
-        unit = (m.group(2) or m.group(3) or "").lower()
-        out.setdefault(round(num * MULT.get(unit, 1), 6), m.group(0).strip())
-    return out
+def numeric_value(match):
+    num = float(match[1].replace(",", "").rstrip("."))
+    scale = (match[2] or match[3] or "").lower()
+    return round(num * MULT.get(scale, 1), 6)
 
 
 def has_term(term, text):
@@ -212,7 +209,7 @@ def check_structure(text, rep):
         rep.add("WARN", "parse", f"{bad} characters did not decode. Check the font and the bullet symbols.")
     if not EMAIL.search(text):
         rep.add("FAIL", "contact", "No email address was found in the body.")
-    if not phones(text):
+    if not any(contact_phones(i, line) for i, line in enumerate(text.splitlines())):
         rep.add("WARN", "contact", "No phone number was found in the body.")
     lines = [l.strip() for l in text.splitlines()]
     for name, pattern in SECTIONS.items():
@@ -235,35 +232,92 @@ def check_dates(text, rep):
         rep.add("WARN", "dates", "The CV mixes date formats: " + ", ".join(used) + ". Use one.")
 
 
+# Limit phone suppression to contact lines. Long counts also look like phones.
+def contact_phones(i, line):
+    if (EMAIL.search(line) or re.search(r"\b(?:mobile|phone|tel)\s*[:.]?\s*\+?\d|电话|手机", line, re.I)
+            or (i < 5 and (PHONE.fullmatch(line.strip()) or "|" in line or line.startswith("+")))):
+        return [phone for phone in phones(line) if not UNIT.match(line, line.index(phone) + len(phone))]
+    return []
+
+
+def without_contacts(text):
+    lines = []
+    for i, line in enumerate(text.splitlines()):
+        for phone in contact_phones(i, line):
+            line = line.replace(phone, " ", 1)
+        lines.append(URL.sub(" ", EMAIL.sub(" ", line)))
+    return "\n".join(lines)
+
+
+UNIT = re.compile(r"\s*(hours?|hrs?|minutes?|mins?|days?|weeks?|months?|years?|users?|orders?|people|employees?)\b", re.I)
+PAIR = re.compile(r"\s*(?:to|→|至|到)\s*", re.I)
+
+
+def quantities(text):
+    """Keep units and ordered changes. Infer the unit in '9 to 3 hours'."""
+    points, changes = {}, set()
+    for line in text.splitlines():
+        prev = None
+        for match in NUMBER.finditer(line):
+            form = match.group().strip()
+            value = numeric_value(match)
+            end = match.end()
+            unit = form[0] if form[0] in "$€£¥" else ""
+            if form.endswith("%"):
+                unit = "%"
+            suffix = UNIT.match(line, end)
+            if suffix and not unit:
+                unit = suffix[1].lower().rstrip("s")
+                unit = {"hr": "hour", "min": "minute"}.get(unit, unit)
+                end = suffix.end()
+            if prev and PAIR.fullmatch(line[prev[2]:match.start()]):
+                old, old_unit, _, old_form = prev
+                if not old_unit and unit:
+                    points.setdefault((old, unit), old_form)
+                if not unit:
+                    unit = old_unit
+                if not old_unit or old_unit == unit:
+                    changes.add((old, value, unit))
+            form = line[match.start():end]
+            points.setdefault((value, unit), form)
+            prev = value, unit, end, form
+    return points, changes
+
+
 def check_numbers(text, bank, rep):
-    body = URL.sub(" ", EMAIL.sub(" ", text))
-    # Keep the year of a numeric date and drop the month: 02/2022 -> 2022.
+    body = without_contacts(text)
     body = re.sub(r"(?<!\d)(?:0?[1-9]|1[0-2])/((?:19|20)\d\d)(?!\d)", r"\1", body)
     body = re.sub(r"(?<!\d)((?:19|20)\d\d)[-./年](?:0?[1-9]|1[0-2])(?!\d)", r"\1", body)
-    for phone in phones(body):
-        body = body.replace(phone, " ")
-    known = values(bank["text"])
-    rejected = values("\n".join(bank["rejected"]))
-    missing = []
-    for val, form in values(body).items():
-        if val in known:
+    known, changes = quantities(without_contacts(bank["text"]))
+    rejected, _ = quantities("\n".join(bank["rejected"]))
+    points, pairs = quantities(body)
+    for key, form in points.items():
+        val, unit = key
+        if key in rejected or ((val, "") in rejected and key not in known):
+            rep.add("FAIL", "numbers", f'"{form}" is listed under "Do not use". Check the registry.')
+        elif key in known:
             continue
-        if val in rejected:
-            rep.add("FAIL", "numbers", f"\"{form}\" is listed under \"Do not use\" in the bank.")
+        elif (val, "") in known or (not unit and any(n == val for n, u in known)):
+            rep.add("WARN", "numbers", f'Confirm the unit for "{form}" against the bank.')
         else:
-            missing.append(form)
-    for form in missing:
-        rep.add("FAIL", "numbers", f"\"{form}\" is not a confirmed number in the bank. "
-                                   "Confirm it with the candidate and add it to the bank, or remove it.")
+            rep.add("FAIL", "numbers", f'No confirmed match for "{form}" in the bank. Check the value and unit.')
+    for start, end, unit in sorted(pairs):
+        if (end, start, unit) in changes and (start, end, unit) not in changes:
+            rep.add("FAIL", "numbers", f"The bank shows the reverse of {start:g} to {end:g} ({unit or 'no unit'}). Check direction.")
     for phrase in bank["rejected"]:
-        if re.search(r"[^\W\d]", phrase) and has_term(phrase, body) and not has_term(phrase, bank["text"]):
-            if not any(phrase in i["message"] for i in rep.items):
-                rep.add("FAIL", "numbers", f"The CV uses \"{phrase}\", which the bank lists under \"Do not use\".")
+        if not NUMBER.search(phrase) and has_term(phrase, body) and not has_term(phrase, bank["text"]):
+            rep.add("FAIL", "numbers", f'The bank lists "{phrase}" under "Do not use".')
+
+
+def disclosure_text(text):
+    return re.sub(r"[\W_]+", " ", unicodedata.normalize("NFKC", text).casefold()).strip()
 
 
 def check_banned(text, bank, rep):
+    normalized = disclosure_text(text)
     for term, instead in bank["banned"]:
-        if has_term(term, text):
+        alias = disclosure_text(term)
+        if has_term(term, text) or (alias and has_term(alias, normalized)):
             rep.add("FAIL", "disclosure", f"The CV contains \"{term}\". Write instead: {instead or 'remove it'}.")
 
 
@@ -285,6 +339,9 @@ def check_keywords(text, bank, path, rep):
         found = 0
         for forms in terms:
             if any(has_term(f, text) for f in forms):
+                if bank is not None and not any(has_term(f, bank["text"]) for f in forms):
+                    label = " | ".join(forms)
+                    rep.add("WARN", "evidence", f'Only the CV mentions "{label}". Verify the claim before submission.')
                 found += 1
                 continue
             label = " | ".join(forms)
@@ -298,6 +355,27 @@ def check_keywords(text, bank, path, rep):
                                            "Ask the candidate. Do not add it without evidence.")
         cover[kind] = f"{found}/{len(terms)}"
     return cover
+
+
+def check_skills(text, bank, rep):
+    active = False
+    for line in text.splitlines():
+        line = line.strip().lstrip("•- ").strip()
+        if re.fullmatch(r"(?:(?:technical|core|key) )?skills:?|技能|专业技能", line, re.I):
+            active = True
+            continue
+        if not active or not line:
+            continue
+        if any(re.fullmatch(pattern, line, re.I) for pattern in SECTIONS.values()) or re.fullmatch(
+                r"projects|certifications|awards|interests|languages|references|summary", line, re.I):
+            active = False
+            continue
+        for item in re.split(r"[,;，、；|]", re.split(r"[:：]", line, maxsplit=1)[-1]):
+            skill = re.sub(r"\s*\([^)]*\)$", "", item.strip()).strip()
+            if not skill or len(skill.split()) > 5 or has_term(skill, bank["text"]):
+                continue
+            if not any(i["check"] == "evidence" and has_term(skill, i["message"]) for i in rep.items):
+                rep.add("WARN", "evidence", f'Check "{skill}" against a confirmed project or qualification.')
 
 
 def check_writing(text, rep):
@@ -348,6 +426,8 @@ def main():
                 check_banned(text, bank, rep)
             if a.keywords:
                 cover = check_keywords(text, bank, a.keywords, rep)
+            if bank:
+                check_skills(text, bank, rep)
         if pages and pages > a.max_pages:
             rep.add("FAIL", "length", f"The CV has {pages} pages. The limit is {a.max_pages}.")
     except (OSError, RuntimeError, zipfile.BadZipFile, KeyError, ET.ParseError,

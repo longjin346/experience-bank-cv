@@ -65,3 +65,10 @@ Each skill with the project that proves it. List skills that you must not claim 
 ## Open questions
 
 - [ ]
+
+## Interview progress
+
+- Last topic:
+- Confirmed projects:
+- Roles to revisit:
+- Next question:

@@ -18,8 +18,10 @@ The Experience Bank is one Markdown file that holds every role, project, number 
 
 ## Start here
 
-1. Ask for the working folder if it is not clear. Ask whether an Experience Bank, an old CV or a job post already exists. Read what exists before you ask about its content.
-2. Pick the first stage that is not done:
+1. Use the folder and documents the candidate already supplied. Read the bank and any supplied CV or job post first. Ask only about missing inputs. If the candidate starts from scratch, skip requests for documents. Agree on a private folder before saving personal details.
+2. For a new bank, read the interview guide first. Start with one question. "What do you do now, or what was the last project you worked on?" Accept study, volunteer work and personal projects. Follow the story before asking for dates. A job target is optional.
+3. For a returning candidate, read Interview progress and Open questions. Offer to continue from the saved question or cover new work.
+4. Pick the first stage that is not done:
 
 | Situation | Go to |
 |---|---|
@@ -48,12 +50,16 @@ career/
 
 Read [references/interview-guide.md](references/interview-guide.md) before the first question.
 
-1. Copy [assets/experience-bank-template.md](assets/experience-bank-template.md) to the working folder. Keep its level 2 headings and the table columns, because the check script reads them.
+1. For a new bank only, copy [assets/experience-bank-template.md](assets/experience-bank-template.md) to the working folder. Keep its level 2 headings and the table columns, because the check script reads them.
 2. Fill it from old CVs and documents. Mark anything that the documents leave unclear as `[confirm: question]`.
 3. Interview the candidate one project at a time, starting with the most recent or most relevant work.
 4. After each project, write the facts to the bank. Show the candidate what you recorded and ask for corrections.
 5. Put every number in the Number registry, with its source. If two documents disagree, ask which value is right. Put the other value under "Do not use".
 6. Ask what must stay private: client names, internal figures, unreleased products. Record it under Disclosure rules.
+
+After each interview turn, update Interview progress with the last topic, confirmed projects, unfinished roles and one next question. Add this heading to older banks when needed. Keep unverified claims in Open questions. Before a pause, show what you saved and where to resume. Never count progress notes as evidence.
+
+When the candidate wants a CV, ask for the display name and contact line. Ask about work authorisation only if relevant and the candidate wants it shown.
 
 The bank is ready for a CV when each recent role has at least 2 projects with a personal action and a result. It does not need to be complete.
 
@@ -99,6 +105,8 @@ Set `--max-pages` to the limit that you agreed. The PDF run checks the text that
 | FAIL | A number without support, a private term, unfinished text, or a layout that parsers skip | Fix it. If a number is right but missing from the bank, confirm it with the candidate, then add it to the bank |
 | GAP | A job keyword in neither the CV nor the bank | Ask the candidate. Without evidence, leave it out and prepare an interview answer |
 | WARN | A possible problem | Judge each one. You can keep the text if you have a reason |
+
+Resolve each evidence warning with the candidate or the source project. Remove unsupported skills. Keyword totals count mentions, including unverified ones. Check direction, units and private aliases manually even after a clean run.
 
 Fix `CV.md`, build again, and check again until no FAIL is left. Do not change the bank only to make a check pass.
 
