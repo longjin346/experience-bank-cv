@@ -4,6 +4,32 @@ An agent skill that interviews you about your work, saves the facts in an Experi
 
 这个 skill 会先采访你的工作经历，存成一份经历库（Experience Bank），再按每个职位的要求生成定制简历，最后用脚本检查数字、关键词和文件排版。你可以用中文回答，简历按职位的语言写。
 
+## How it works
+
+```mermaid
+flowchart TD
+    New(["Start from scratch"]) --> Talk["Describe one project<br/>What did you do? What changed?"]
+    Resume(["Resume a saved interview"]) --> Talk
+    Talk --> Bank[("Experience Bank<br/>Confirmed facts, sources and privacy rules")]
+    Bank --> Post{"Have a job post?"}
+    Post -->|No| Save["Save your progress and the next question"]
+    Save -->|When ready| Resume
+    Post -->|Yes| Match["Compare the job requirements with your experience<br/>Mark strong matches, partial matches and gaps"]
+    Match -->|Gaps| Ask["Check for missing projects<br/>Save new facts and flag remaining gaps"]
+    Ask --> Decide{"Want to apply?"}
+    Match -->|No gaps| Decide
+    Decide -->|No| Next["Choose another job post"]
+    Next --> Match
+    Decide -->|Yes| Build["Choose relevant projects and tailor the CV<br/>Export to Word or PDF"]
+    Build --> Check["Check figures, keywords, privacy and layout<br/>Review each claim against the bank"]
+    Check --> Pass{"Does the CV pass review?"}
+    Pass -->|No| Fix["Confirm or remove unsupported claims<br/>Fix any layout issues"]
+    Fix --> Build
+    Pass -->|Yes| Deliver["Get the CV, remaining gaps and likely interview questions"]
+    Deliver --> Submit(["You decide when to submit"])
+    Deliver --> Update["Save corrections and useful wording<br/>for the next application"]
+```
+
 ## Install
 
 - **Claude app:** open Settings, find Skills, and upload `experience-bank-cv.skill`. Code execution must be on. If the app only accepts `.zip`, change the file extension to `.zip`.
